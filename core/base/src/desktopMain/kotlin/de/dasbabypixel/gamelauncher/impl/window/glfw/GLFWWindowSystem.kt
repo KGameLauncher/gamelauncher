@@ -4,7 +4,7 @@ import de.dasbabypixel.gamelauncher.impl.window.WindowBuilder
 import de.dasbabypixel.gamelauncher.impl.window.WindowSystem
 import de.dasbabypixel.gamelauncher.logging.LoggingInstance
 import de.dasbabypixel.gamelauncher.logging.getLogger
-import de.dasbabypixel.gamelauncher.service.ServiceRegistry
+import de.dasbabypixel.gamelauncher.service.ServiceRegistryFactory
 import de.dasbabypixel.gamelauncher.util.concurrent.CompletableFuture
 import de.dasbabypixel.gamelauncher.util.concurrent.allComplete
 import de.dasbabypixel.gamelauncher.util.resource.AbstractGameResource
@@ -13,7 +13,7 @@ import de.dasbabypixel.gamelauncher.util.resource.ResourceTracker
 class GLFWWindowSystem(
     tracker: ResourceTracker,
     val loggingInstance: LoggingInstance,
-    val serviceRegistry: ServiceRegistry
+    val serviceRegistry: ServiceRegistryFactory
 ) :
     AbstractGameResource(tracker), WindowSystem {
     private val logger by getLogger(loggingInstance)

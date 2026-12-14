@@ -6,7 +6,7 @@ import de.dasbabypixel.gamelauncher.logging.LoggingInstance
 import de.dasbabypixel.gamelauncher.logging.getLogger
 import de.dasbabypixel.gamelauncher.util.concurrent.CompletableFuture
 import de.dasbabypixel.gamelauncher.util.concurrent.Thread
-import de.dasbabypixel.gamelauncher.service.ServiceRegistry
+import de.dasbabypixel.gamelauncher.service.ServiceRegistryFactory
 import de.dasbabypixel.gamelauncher.util.GameException
 import de.dasbabypixel.gamelauncher.util.concurrent.configureThirdPartyThread
 import de.dasbabypixel.gamelauncher.util.concurrent.currentThread
@@ -21,7 +21,7 @@ import org.lwjgl.system.MemoryStack
 class GLFWThread(
     loggingInstance: LoggingInstance,
     tracker: ResourceTracker,
-    serviceRegistry: ServiceRegistry,
+    serviceRegistry: ServiceRegistryFactory,
     thread: Thread
 ) : AbstractExecutorThread(loggingInstance, tracker, serviceRegistry, thread, true) {
 
@@ -99,7 +99,7 @@ class GLFWThread(
         fun takeOverByGLFW(
             loggingInstance: LoggingInstance,
             tracker: ResourceTracker,
-            serviceRegistry: ServiceRegistry
+            serviceRegistry: ServiceRegistryFactory
         ) {
             val thread = java.lang.Thread.currentThread().configureThirdPartyThread({ thread ->
                 GLFWThread(loggingInstance, tracker, serviceRegistry, thread)

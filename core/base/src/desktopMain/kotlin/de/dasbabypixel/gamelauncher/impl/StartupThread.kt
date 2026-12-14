@@ -2,12 +2,12 @@ package de.dasbabypixel.gamelauncher.impl
 
 import de.dasbabypixel.gamelauncher.api.util.concurrent.AbstractThreadTask
 import de.dasbabypixel.gamelauncher.impl.window.WindowSystem
-import de.dasbabypixel.gamelauncher.service.ServiceRegistry
+import de.dasbabypixel.gamelauncher.service.ServiceRegistryFactory
 import de.dasbabypixel.gamelauncher.util.concurrent.CompletableFuture
 import de.dasbabypixel.gamelauncher.util.concurrent.Thread
 
 class StartupThread(
-    val serviceRegistry: ServiceRegistry, thread: Thread
+    val serviceRegistry: ServiceRegistryFactory, thread: Thread
 ) : AbstractThreadTask(serviceRegistry.singleInstance(), serviceRegistry.singleInstance(), thread) {
     val selectedWindowSystem = CompletableFuture<WindowSystem>()
     override fun run0() {
@@ -22,7 +22,7 @@ class StartupThread(
 
     companion object {
         fun create(
-            serviceRegistry: ServiceRegistry
+            serviceRegistry: ServiceRegistryFactory
         ): StartupThread {
             return Thread.create(
                 "StartupThread", taskFactory = { thread ->

@@ -8,7 +8,7 @@ import de.dasbabypixel.gamelauncher.impl.vulkan.vkValidate
 import de.dasbabypixel.gamelauncher.impl.window.Window
 import de.dasbabypixel.gamelauncher.impl.window.WindowBuilder
 import de.dasbabypixel.gamelauncher.logging.LoggingInstance
-import de.dasbabypixel.gamelauncher.service.ServiceRegistry
+import de.dasbabypixel.gamelauncher.service.ServiceRegistryFactory
 import de.dasbabypixel.gamelauncher.util.GameException
 import org.lwjgl.glfw.GLFW
 import org.lwjgl.glfw.GLFWVulkan
@@ -17,7 +17,7 @@ import org.lwjgl.system.MemoryStack
 class GLFWWindowBuilder(
     val tracker: ResourceTracker,
     val loggingInstance: LoggingInstance,
-    val serviceRegistry: ServiceRegistry,
+    val serviceRegistry: ServiceRegistryFactory,
     val system: GLFWWindowSystem
 ) :
     WindowBuilder {

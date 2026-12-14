@@ -1,7 +1,6 @@
 package de.dasbabypixel.gamelauncher.impl.window.glfw
 
 import de.dasbabypixel.gamelauncher.api.GameLauncher
-import de.dasbabypixel.gamelauncher.api.lifecycle.ShutdownHandler
 import de.dasbabypixel.gamelauncher.util.math.Vec2i
 import de.dasbabypixel.gamelauncher.util.resource.AbstractGameResource
 import de.dasbabypixel.gamelauncher.util.resource.ResourceTracker
@@ -10,7 +9,7 @@ import de.dasbabypixel.gamelauncher.impl.vulkan.VulkanSurface
 import de.dasbabypixel.gamelauncher.impl.window.Window
 import de.dasbabypixel.gamelauncher.logging.LoggingInstance
 import de.dasbabypixel.gamelauncher.logging.getLogger
-import de.dasbabypixel.gamelauncher.service.ServiceRegistry
+import de.dasbabypixel.gamelauncher.service.ServiceRegistryFactory
 import de.dasbabypixel.gamelauncher.util.GameException
 import de.dasbabypixel.gamelauncher.util.function.GameFunction
 import org.lwjgl.glfw.GLFW
@@ -25,7 +24,7 @@ import kotlin.concurrent.Volatile
 class GLFWWindow(
     val system: GLFWWindowSystem,
     loggingInstance: LoggingInstance,
-    val serviceRegistry: ServiceRegistry,
+    val serviceRegistry: ServiceRegistryFactory,
     id: Int,
     tracker: ResourceTracker,
     private val handle: Long,

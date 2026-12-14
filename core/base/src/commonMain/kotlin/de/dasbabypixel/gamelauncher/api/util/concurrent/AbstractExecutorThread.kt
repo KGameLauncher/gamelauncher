@@ -1,7 +1,7 @@
 package de.dasbabypixel.gamelauncher.api.util.concurrent
 
 import de.dasbabypixel.gamelauncher.logging.LoggingInstance
-import de.dasbabypixel.gamelauncher.service.ServiceRegistry
+import de.dasbabypixel.gamelauncher.service.ServiceRegistryFactory
 import de.dasbabypixel.gamelauncher.util.GameException
 import de.dasbabypixel.gamelauncher.util.concurrent.CompletableFuture
 import de.dasbabypixel.gamelauncher.util.concurrent.ExecutorThreadTask
@@ -16,7 +16,7 @@ import kotlin.concurrent.Volatile
 abstract class AbstractExecutorThread(
     loggingInstance: LoggingInstance,
     tracker: ResourceTracker,
-    serviceRegistry: ServiceRegistry,
+    serviceRegistry: ServiceRegistryFactory,
     thread: Thread,
     private val customAwaitingSystem: Boolean = false
 ) : AbstractThreadTask(loggingInstance, tracker, thread), StackTraceSnapshot.CauseContainer,

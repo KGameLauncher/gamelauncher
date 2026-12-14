@@ -12,7 +12,7 @@ import de.dasbabypixel.gamelauncher.impl.vulkan.vk.structs.VKSemaphore
 import de.dasbabypixel.gamelauncher.impl.vulkan.vk.structs.VkResult
 import de.dasbabypixel.gamelauncher.impl.vulkan.vkValidate
 import de.dasbabypixel.gamelauncher.logging.LoggingInstance
-import de.dasbabypixel.gamelauncher.service.ServiceRegistry
+import de.dasbabypixel.gamelauncher.service.ServiceRegistryFactory
 import de.dasbabypixel.gamelauncher.util.concurrent.Thread
 import de.dasbabypixel.gamelauncher.util.concurrent.allComplete
 import de.dasbabypixel.gamelauncher.util.resource.ResourceTracker
@@ -26,7 +26,7 @@ import kotlin.concurrent.Volatile
 class GLFWRenderThread(
     loggingInstance: LoggingInstance,
     tracker: ResourceTracker,
-    serviceRegistry: ServiceRegistry,
+    serviceRegistry: ServiceRegistryFactory,
     thread: Thread,
     val window: GLFWWindow
 ) : AbstractExecutorThread(
@@ -215,7 +215,7 @@ class GLFWRenderThread(
     companion object {
         fun create(
             loggingInstance: LoggingInstance,
-            tracker: ResourceTracker, serviceRegistry: ServiceRegistry, window: GLFWWindow
+            tracker: ResourceTracker, serviceRegistry: ServiceRegistryFactory, window: GLFWWindow
         ): GLFWRenderThread {
             return Thread.create(
                 "RenderThread-" + window.identifier,

@@ -5,10 +5,11 @@ import de.dasbabypixel.gamelauncher.impl.vulkan.VulkanInitializer
 import de.dasbabypixel.gamelauncher.impl.window.WindowSystems
 import de.dasbabypixel.gamelauncher.logging.LoggingInstance
 import de.dasbabypixel.gamelauncher.logging.getLogger
-import de.dasbabypixel.gamelauncher.service.ServiceRegistry
+import de.dasbabypixel.gamelauncher.service.ServiceRegistryFactory
+import de.dasbabypixel.gamelauncher.service.register
 import de.dasbabypixel.gamelauncher.util.resource.ResourceTracker
 
-class DesktopInitializer(val serviceRegistry: ServiceRegistry) {
+class DesktopInitializer(val serviceRegistry: ServiceRegistryFactory) {
     private val logger by getLogger(serviceRegistry.singleInstance())
     fun init(thread: StartupThread) {
         serviceRegistry.singleInstance<LWJGLLogging>().startReader()

@@ -3,7 +3,7 @@ package de.dasbabypixel.gamelauncher.service
 import kotlin.reflect.KClass
 
 class ServiceLoader<Service : Any> internal constructor(
-    val cls: KClass<*>, val services: List<RegisteredService<Service>>
+    val cls: KClass<Service>, val services: List<RegisteredService<Service>>
 ) {
     val singleInstance: RegisteredService<Service>
         inline get() {

@@ -7,7 +7,7 @@ import de.dasbabypixel.gamelauncher.impl.api.util.logging.log4j.LWJGLLogging
 import de.dasbabypixel.gamelauncher.logging.Logger
 import de.dasbabypixel.gamelauncher.logging.LoggingInstance
 import de.dasbabypixel.gamelauncher.logging.getLogger
-import de.dasbabypixel.gamelauncher.service.ServiceRegistry
+import de.dasbabypixel.gamelauncher.service.ServiceRegistryFactory
 import de.dasbabypixel.gamelauncher.util.concurrent.configureThirdPartyThread
 import de.dasbabypixel.gamelauncher.util.resource.ResourceTracker
 import de.dasbabypixel.gamelauncher.util.time.nanoTime
@@ -23,7 +23,7 @@ class Main {
 
 fun main() {
     Main.startupNanos
-    val serviceRegistry = ServiceRegistry(true)
+    val serviceRegistry = ServiceRegistryFactory(true)
     serviceRegistry.register { ResourceTracker(true) }
     val logger: Logger
     measureTimeMillis {

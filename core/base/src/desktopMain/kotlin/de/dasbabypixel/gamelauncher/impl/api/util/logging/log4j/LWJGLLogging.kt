@@ -11,7 +11,7 @@ import de.dasbabypixel.gamelauncher.logging.JvmLogging
 import de.dasbabypixel.gamelauncher.logging.LogLevelRegistry
 import de.dasbabypixel.gamelauncher.logging.LoggingPrintStream
 import de.dasbabypixel.gamelauncher.logging.getLogger
-import de.dasbabypixel.gamelauncher.service.ServiceRegistry
+import de.dasbabypixel.gamelauncher.service.ServiceRegistryFactory
 import de.dasbabypixel.gamelauncher.util.concurrent.CompletableFuture
 import de.dasbabypixel.gamelauncher.util.concurrent.Thread
 import de.dasbabypixel.gamelauncher.util.resource.ResourceTracker
@@ -28,7 +28,7 @@ import java.util.logging.Logger
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
-class LWJGLLogging(val tracker: ResourceTracker, val serviceRegistry: ServiceRegistry) {
+class LWJGLLogging(val tracker: ResourceTracker, val serviceRegistry: ServiceRegistryFactory) {
     val loggingInstance = DesktopLoggingInstance()
     private val logger by getLogger(loggingInstance)
 

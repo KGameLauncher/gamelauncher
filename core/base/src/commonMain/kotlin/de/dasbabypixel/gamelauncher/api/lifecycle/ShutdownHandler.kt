@@ -4,11 +4,9 @@ import de.dasbabypixel.gamelauncher.api.GameLauncher
 import de.dasbabypixel.gamelauncher.util.resource.ResourceTracker
 import de.dasbabypixel.gamelauncher.api.util.concurrent.AbstractThreadTask
 import de.dasbabypixel.gamelauncher.logging.Logger
-import de.dasbabypixel.gamelauncher.service.ServiceRegistry
 import de.dasbabypixel.gamelauncher.util.GameException
 import de.dasbabypixel.gamelauncher.util.concurrent.CompletableFuture
 import de.dasbabypixel.gamelauncher.util.concurrent.Thread
-import de.dasbabypixel.gamelauncher.util.concurrent.create
 import de.dasbabypixel.gamelauncher.util.resource.GameResource
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
