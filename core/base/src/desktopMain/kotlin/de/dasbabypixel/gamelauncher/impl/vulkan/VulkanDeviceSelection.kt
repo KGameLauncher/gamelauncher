@@ -15,11 +15,9 @@ import org.lwjgl.vulkan.VkPhysicalDeviceProperties
 import org.lwjgl.vulkan.VkQueueFamilyProperties
 
 object VulkanDeviceSelection {
-    private val requiredDeviceExtensions =
-        mutableSetOf(KHRSwapchain.VK_KHR_SWAPCHAIN_EXTENSION_NAME)
-    private val optionalDeviceExtensions =
-        mutableSetOf(KHRPortabilitySubset.VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME,
-            KHRSwapchainMaintenance1.VK_KHR_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME)
+    private val requiredDeviceExtensions = mutableSetOf(KHRSwapchain.VK_KHR_SWAPCHAIN_EXTENSION_NAME)
+    private val optionalDeviceExtensions = mutableSetOf(KHRPortabilitySubset.VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME,
+        KHRSwapchainMaintenance1.VK_KHR_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME)
     private val logger by getVKLogger()
 
     private fun VkQueueFamilyProperties.supportsGraphics(): Boolean {
@@ -31,10 +29,8 @@ object VulkanDeviceSelection {
     ): Boolean {
         if (!supportsGraphics()) return false
         val pSupported = MemoryUtil.memAllocInt(1)
-        KHRSurface.vkGetPhysicalDeviceSurfaceSupportKHR(device.device,
-            queueFamilyIndex,
-            surface.handle,
-            pSupported).vkValidate()
+        KHRSurface.vkGetPhysicalDeviceSurfaceSupportKHR(device.device, queueFamilyIndex, surface.handle, pSupported)
+            .vkValidate()
         return pSupported.get(0) == VK10.VK_TRUE
     }
 
@@ -54,7 +50,7 @@ object VulkanDeviceSelection {
                 val availableExtensions = device.getExtensions(stack).map {
                     it.extensionNameString()
                 }.sorted().onEach {
-                    println(it)
+                    logger.debug("Detected extension $it")
                 }.toSet()
                 val missingExtensions = mutableSetOf<String>()
                 missingExtensions.addAll(requiredDeviceExtensions)
@@ -104,8 +100,6 @@ object VulkanDeviceSelection {
     }
 
     class SelectedPhysicalDevice(
-        val device: VKPhysicalDevice,
-        val graphicsQueueIndex: Int,
-        val selectedExtensions: Set<String>
+        val device: VKPhysicalDevice, val graphicsQueueIndex: Int, val selectedExtensions: Set<String>
     )
 }

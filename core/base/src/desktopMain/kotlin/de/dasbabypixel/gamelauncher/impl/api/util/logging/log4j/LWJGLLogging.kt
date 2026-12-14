@@ -74,7 +74,7 @@ class LWJGLLogging(val tracker: ResourceTracker, val serviceRegistry: ServiceReg
         val useAnsi = DesktopConfig.useAnsi()
 
         reader = LineReaderBuilder.builder().appName("GameLauncher").terminal(terminal).build()
-        patternRegistry = PatternRegistry(loggingInstance.platformPatternProvider)
+        patternRegistry = PatternRegistry(Log4jPatternPlatformProvider)
         LWJGLPatternProvider.register(patternRegistry)
         customPatterns = CustomPatterns(patternRegistry)
         logLevelRegistry = LogLevelRegistry(customPatterns)

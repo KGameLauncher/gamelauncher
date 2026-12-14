@@ -36,7 +36,6 @@ kotlin {
                 api(libs.bundles.logging)
                 api(libs.bundles.logging.runtime)
                 api(libs.bundles.jline)
-                api(libs.kotlin.reflect)
 
                 //<editor-fold desc="api(LWJGL)...">
                 api("org.lwjgl:lwjgl:${lwjgl.version}")
@@ -92,12 +91,16 @@ afterEvaluate {
             this.mainClass.set(lwjglMain)
             this.mainClass.finalizeValue()
 
-            workingDir(layout.projectDirectory.dir("run").asFile)
-            jvmArgs(lwjglDefaultDevArgs)
-            jvmArgs(lwjglDefaultDevInitSystemProperties.map { "-D${it.key}=${it.value}" })
-            jvmArgs("-Dgamelauncher.skipsysprops=true")
             val charset = Charset.defaultCharset()
-            jvmArgs("-Dstdout.encoding=${charset.name()}", "-Dstderr.encoding=${charset.name()}")
+            workingDir(layout.projectDirectory.dir("run").asFile)
+            jvmArgs(buildList {
+                addAll(lwjglDefaultDevArgs)
+                addAll(lwjglDefaultDevInitSystemProperties.map { "-D${it.key}=${it.value}" })
+                add("-Dgamelauncher.skipsysprops=true")
+                add("-Dstdout.encoding=${charset.name()}")
+                add("-Dstderr.encoding=${charset.name()}")
+            })
+
             standardInput = System.`in`
             standardOutput = System.out
             errorOutput = System.err

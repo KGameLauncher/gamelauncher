@@ -30,7 +30,7 @@ object VKUtil {
 }
 
 @Suppress("NOTHING_TO_INLINE")
-inline fun Any.getVKLogger() = getLogger("Vulkan")
+inline fun <reified T : Any> T.getVKLogger() = getLogger("Vulkan")
 
 fun MemoryStack.UTF8Strings(strings: Collection<String>): PointerBuffer {
     return callocPointer(strings.size).apply {

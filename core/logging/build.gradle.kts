@@ -37,6 +37,10 @@ kotlin {
         }
         val jvmCommon by registering {
             dependsOn(commonMain.get())
+
+            dependencies {
+                api(libs.kotlin.reflect)
+            }
         }
         val desktopMain by getting {
             dependsOn(jvmCommon.get())
@@ -46,7 +50,6 @@ kotlin {
                 api(libs.bundles.logging)
                 api(libs.bundles.logging.runtime)
                 api(libs.bundles.jline)
-                api(libs.kotlin.reflect)
 
                 //<editor-fold desc="api(LWJGL)...">
                 api("org.lwjgl:lwjgl:${lwjgl.version}")
