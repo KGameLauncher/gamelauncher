@@ -2,15 +2,17 @@
 
 package de.dasbabypixel.gamelauncher.impl.api.util.logging.log4j
 
-import de.dasbabypixel.gamelauncher.lifecycle.ShutdownHandler
+import de.dasbabypixel.gamelauncher.GameLauncher
 import de.dasbabypixel.gamelauncher.logging.CustomPatterns
 import de.dasbabypixel.gamelauncher.logging.JvmLogging
 import de.dasbabypixel.gamelauncher.logging.LogLevelRegistry
 import de.dasbabypixel.gamelauncher.logging.LoggingPrintStream
 import de.dasbabypixel.gamelauncher.logging.PatternRegistry
+import de.dasbabypixel.gamelauncher.logging.SLF4JLoggingInstance
 import de.dasbabypixel.gamelauncher.logging.getLogger
 import de.dasbabypixel.gamelauncher.logging.withDefaultMarker
-import de.dasbabypixel.gamelauncher.resource.SimpleResourceTracker
+import de.dasbabypixel.gamelauncher.resource.ResourceTracker
+import de.dasbabypixel.gamelauncher.service.ServiceRegistry
 import de.dasbabypixel.gamelauncher.util.DesktopConfig
 import de.dasbabypixel.gamelauncher.util.concurrent.AbstractThreadTask
 import de.dasbabypixel.gamelauncher.util.concurrent.CompletableFuture
@@ -31,12 +33,14 @@ import java.util.logging.Logger
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
-object LWJGLLogging {
-
+class LWJGLLogging(val tracker: ResourceTracker, val serviceRegistry: ServiceRegistry) {
+    val loggingInstance = SLF4JLoggingInstance
     private val logger by getLogger()
 
     init {
         Logger.getLogger("org.jline").level = Level.ALL
+
+        JvmLogging.init()
     }
 
     fun init() {
@@ -60,16 +64,20 @@ object LWJGLLogging {
 
     private val reader: LineReader
     private var requestExit = AtomicBoolean(false)
+    private var consoleTask: ConsoleTask? = null
+    private val patternRegistry: PatternRegistry
+    private val customPatterns: CustomPatterns
+    private val logLevelRegistry: LogLevelRegistry
     private var readerThread: Thread? = null
 
     init {
         val useAnsi = DesktopConfig.useAnsi()
 
         reader = LineReaderBuilder.builder().appName("GameLauncher").terminal(terminal).build()
-        val patternRegistry = PatternRegistry(Log4jPatternPlatformProvider)
+        patternRegistry = PatternRegistry(loggingInstance.platformPatternProvider)
         LWJGLPatternProvider.register(patternRegistry)
-        val customPatterns = CustomPatterns(patternRegistry)
-        val logLevelRegistry = LogLevelRegistry(customPatterns)
+        customPatterns = CustomPatterns(patternRegistry)
+        logLevelRegistry = LogLevelRegistry(customPatterns)
         Log4jConfiguration.setup(patternRegistry, logLevelRegistry, customPatterns, useAnsi, reader)
 
         reader.option(LineReader.Option.AUTO_GROUP, false)
@@ -92,50 +100,53 @@ object LWJGLLogging {
     }
 
     fun startReader() {
-        readerThread = Thread.create(name = "Console Thread", taskFactory = { thread ->
-            object : AbstractThreadTask(SimpleResourceTracker.global, thread) {
-                val exitFuture = CompletableFuture<Unit>()
-                val exit = AtomicBoolean(false)
-                override fun run0() {
+        val consoleTask = Thread.create(name = "Console Thread", taskFactory = ::ConsoleTask)
+        this.consoleTask = consoleTask
+        this.readerThread = consoleTask.thread
+        consoleTask.start()
+    }
+
+    inner class ConsoleTask(thread: Thread) : AbstractThreadTask(tracker, thread) {
+        val exitFuture = CompletableFuture<Unit>()
+        val exit = AtomicBoolean(false)
+        override fun run0() {
+            try {
+                while (!exit.load()) {
                     try {
-                        while (!exit.load()) {
-                            try {
-                                if (requestExit.load()) throw UserInterruptException("")
-                                val prompt = if (Debug.inIde) null else "Prompt: "
-                                val line = reader.readLine(prompt)!!
-                                if (line == "exit") {
-                                    ShutdownHandler.shutdownGracefully()
-                                    continue
-                                }
-                                logger.info("Read $line")
-                            } catch (_: EndOfFileException) {
-                            } catch (_: UserInterruptException) {
-                                if (!exit.load()) {
-                                    JvmLogging.out.println("User interrupted")
-                                    Thread.sleep(1000)
-                                    ShutdownHandler.shutdownGracefully()
-                                }
-                            } catch (t: Throwable) {
-                                logger.error("Failed to read line, exiting", t)
-                                ShutdownHandler.shutdownByError(t)
-                            }
+                        if (requestExit.load()) throw UserInterruptException("")
+                        val prompt = if (Debug.inIde) null else "Prompt: "
+                        val line = reader.readLine(prompt)!!
+                        if (line == "exit") {
+                            serviceRegistry.singleInstance<GameLauncher>().shutdownGracefully()
+                            continue
                         }
-                    } finally {
-                        exitFuture.complete(Unit)
+                        logger.info("Read $line")
+                    } catch (_: EndOfFileException) {
+                    } catch (_: UserInterruptException) {
+                        if (!exit.load()) {
+                            JvmLogging.out.println("User interrupted")
+                            Thread.sleep(1000)
+                            serviceRegistry.singleInstance<GameLauncher>().shutdownGracefully()
+                        }
+                    } catch (t: Throwable) {
+                        logger.error("Failed to read line, exiting", t)
+                        serviceRegistry.singleInstance<GameLauncher>().shutdownByError(t)
                     }
                 }
-
-                override fun cleanup0(): CompletableFuture<Unit> {
-                    exit.store(true)
-                    thread.interrupt()
-                    return exitFuture
-                }
+            } finally {
+                exitFuture.complete(Unit)
             }
-        }).also { it.start() }.thread
+        }
+
+        override fun cleanup0(): CompletableFuture<Unit> {
+            exit.store(true)
+            thread.interrupt()
+            return exitFuture
+        }
     }
 
     fun exit() {
-        readerThread?.cleanupAsync()?.join()
+        consoleTask?.cleanupAsync()?.join()
         Log4jConfiguration.exit()
     }
 }

@@ -5,7 +5,7 @@ import de.dasbabypixel.gamelauncher.impl.vulkan.vkValidate
 import de.dasbabypixel.gamelauncher.impl.window.Window
 import de.dasbabypixel.gamelauncher.impl.window.WindowBuilder
 import de.dasbabypixel.gamelauncher.math.Vec2i
-import de.dasbabypixel.gamelauncher.resource.SimpleResourceTracker
+import de.dasbabypixel.gamelauncher.resource.ResourceTracker
 import de.dasbabypixel.gamelauncher.service.ServiceRegistry
 import de.dasbabypixel.gamelauncher.util.GameException
 import de.dasbabypixel.gamelauncher.util.concurrent.CompletableFuture
@@ -13,14 +13,15 @@ import org.lwjgl.glfw.GLFW
 import org.lwjgl.glfw.GLFWVulkan
 import org.lwjgl.system.MemoryStack
 
-class GLFWWindowBuilder(val system: GLFWWindowSystem) : WindowBuilder {
+class GLFWWindowBuilder(
+    val tracker: ResourceTracker, val system: GLFWWindowSystem, val serviceRegistry: ServiceRegistry
+) : WindowBuilder {
     private var initialX: Int = Int.MIN_VALUE
     private var initialY: Int = Int.MIN_VALUE
     private var initialWidth: Int = 400
     private var initialHeight: Int = 400
     private var title: String = "Unnamed Window"
     private var resizable: Boolean = true
-    private val serviceRegistry: ServiceRegistry = ServiceRegistry.global
 
     override fun initialPosition(x: Int, y: Int) {
         initialX = x
@@ -49,8 +50,6 @@ class GLFWWindowBuilder(val system: GLFWWindowSystem) : WindowBuilder {
         GLFW.glfwWindowHint(GLFW.GLFW_RESIZABLE, if (resizable) GLFW.GLFW_TRUE else GLFW.GLFW_FALSE)
         val handle = GLFW.glfwCreateWindow(initialWidth, initialHeight, title, 0L, 0L)
         if (handle == 0L) throw GameException("Failed to create window")
-
-        val tracker = SimpleResourceTracker.global
 
         val surface = VulkanAccess.instance.createSurface { stack, instance ->
             val pSurface = stack.mallocLong(1)

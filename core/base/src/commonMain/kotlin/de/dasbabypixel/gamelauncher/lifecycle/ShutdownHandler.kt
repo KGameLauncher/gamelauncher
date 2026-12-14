@@ -1,5 +1,6 @@
 package de.dasbabypixel.gamelauncher.lifecycle
 
+import de.dasbabypixel.gamelauncher.GameLauncher
 import de.dasbabypixel.gamelauncher.resource.SimpleResourceTracker
 import de.dasbabypixel.gamelauncher.util.concurrent.AbstractThreadTask
 import de.dasbabypixel.gamelauncher.util.concurrent.CompletableFuture
@@ -9,7 +10,7 @@ import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 @OptIn(ExperimentalAtomicApi::class)
-object ShutdownHandler {
+class ShutdownHandler(val gameLauncher: GameLauncher) {
     private val shuttingDown = AtomicBoolean(false)
 
     fun shutdownGracefully() {
@@ -19,7 +20,7 @@ object ShutdownHandler {
             object : AbstractThreadTask(shutdownTracker, thread) {
                 override fun run0() {
                     shutdownGracefullyPlatform()
-                    SimpleResourceTracker.global.exit()
+                    gameLauncher.resourceTracker.exitAndValidate(logger)
                     stopTracking()
                     shutdownTracker.exit()
                 }

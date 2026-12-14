@@ -28,11 +28,13 @@ abstract class AbstractGameResource : GameResource.StackCapable {
         get() = cleanupFuture.isDone
     final override val cleanupFuture: CompletableFuture<Unit> = CompletableFuture()
 
-    open val autoTrack
-        get() = true
+    val autoTrack: Boolean
 
-    constructor(tracker: ResourceTracker) {
+    constructor(tracker: ResourceTracker) : this(tracker, true)
+
+    constructor(tracker: ResourceTracker, autoTrack: Boolean) {
         this.tracker = tracker
+        this.autoTrack = autoTrack
 
         if (this.autoTrack) {
             track(dropStack = 2u)
@@ -59,7 +61,7 @@ abstract class AbstractGameResource : GameResource.StackCapable {
 
     protected abstract fun cleanup0(): CompletableFuture<Unit>?
 
-    final override fun cleanupAsync(): CompletableFuture<Unit> {
+    fun cleanupAsync(): CompletableFuture<Unit> {
         if (!created.load()) throw IllegalStateException("Resource was never tracked")
         if (calledCleanup.compareAndSet(expectedValue = false, newValue = true)) {
             if (tracker.enabled) {
@@ -95,7 +97,7 @@ abstract class AbstractGameResource : GameResource.StackCapable {
                 ex.addSuppressed(cleanup)
             }
             tracker.stopTrackingResource(this)
-            throw ex
+            return CompletableFuture<Unit>().also { it.completeExceptionally(ex) }
         }
         return cleanupFuture
     }

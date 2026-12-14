@@ -1,7 +1,7 @@
 [versions]
 android-gradle-plugin = "9.2.1"
 desugar_jdk_libs_nio = "2.1.5"
-kotlin = "2.3.21"
+kotlin = "2.5.0"
 androidx-appcompat = "1.7.1"
 slf4j = "2.0.18"
 log4j = "2.26.0"

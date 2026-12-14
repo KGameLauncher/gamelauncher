@@ -6,7 +6,6 @@ import de.dasbabypixel.gamelauncher.util.stack.StackTrace
 interface GameResource {
     val cleanedUp: Boolean
     val cleanupFuture: CompletableFuture<Unit>
-    fun cleanupAsync(): CompletableFuture<Unit>
 
     interface StackCapable : GameResource {
         val creationStack: StackTrace?

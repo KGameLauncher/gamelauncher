@@ -1,8 +1,8 @@
 package de.dasbabypixel.gamelauncher.impl.window.glfw
 
+import de.dasbabypixel.gamelauncher.GameLauncher
 import de.dasbabypixel.gamelauncher.impl.vulkan.VulkanSurface
 import de.dasbabypixel.gamelauncher.impl.window.Window
-import de.dasbabypixel.gamelauncher.lifecycle.ShutdownHandler
 import de.dasbabypixel.gamelauncher.logging.getLogger
 import de.dasbabypixel.gamelauncher.math.Vec2i
 import de.dasbabypixel.gamelauncher.resource.AbstractGameResource
@@ -22,7 +22,7 @@ import kotlin.concurrent.Volatile
 
 class GLFWWindow(
     val system: GLFWWindowSystem,
-    serviceRegistry: ServiceRegistry,
+    val serviceRegistry: ServiceRegistry,
     id: Int,
     tracker: ResourceTracker,
     private val handle: Long,
@@ -134,7 +134,7 @@ class GLFWWindow(
                 GLFWWindowCloseCallback.create {
                     logger.debug("User requested close for {}", window.identifier)
 
-                    ShutdownHandler.shutdownGracefully()
+                    window.serviceRegistry.singleInstance<GameLauncher>().shutdownGracefully()
                 }
             }
             windowCB(GLFW::glfwSetWindowIconifyCallback) { window ->

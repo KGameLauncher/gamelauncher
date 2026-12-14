@@ -1,7 +1,8 @@
 package de.dasbabypixel.gamelauncher.impl.vulkan
 
+import de.dasbabypixel.gamelauncher.GameLauncher
 import de.dasbabypixel.gamelauncher.impl.vulkan.vk.structs.VKInstance
-import de.dasbabypixel.gamelauncher.lifecycle.ShutdownHandler
+import de.dasbabypixel.gamelauncher.service.ServiceRegistry
 import de.dasbabypixel.gamelauncher.util.Config
 import de.dasbabypixel.gamelauncher.util.GameException
 import de.dasbabypixel.gamelauncher.util.debug.Debug
@@ -14,7 +15,7 @@ object VulkanDebug {
     val enableValidationLayers: Boolean = !Config.release() || Debug.debug
 }
 
-fun VKInstance.setupDebugMessenger() {
+fun VKInstance.setupDebugMessenger(serviceRegistry: ServiceRegistry) {
     this.setupDebugMessenger { severity, type, pCallbackData, pUserData ->
         val callbackData = VkDebugUtilsMessengerCallbackDataEXT.create(pCallbackData)
         val message = callbackData.pMessageString()!!
@@ -25,7 +26,7 @@ fun VKInstance.setupDebugMessenger() {
             else -> "UNKNOWN"
         }
         VulkanDebug.logger.error("Validation layer: Type {} Message: {}", typeString, message, GameException())
-        ShutdownHandler.shutdownGracefully()
+        serviceRegistry.singleInstance<GameLauncher>().shutdownGracefully()
         0
     }
 }

@@ -5,7 +5,7 @@ import de.dasbabypixel.gamelauncher.impl.vulkan.VulkanInitializer
 import de.dasbabypixel.gamelauncher.impl.window.WindowSystems
 
 actual fun ShutdownHandler.shutdownGracefullyPlatform() {
-    WindowSystems.terminate()?.join()
+    gameLauncher.serviceRegistry.singleInstance<WindowSystems>().terminate()?.join()
     VulkanInitializer.exit()
-    LWJGLLogging.exit()
+    gameLauncher.serviceRegistry.singleInstance<LWJGLLogging>().exit()
 }

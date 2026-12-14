@@ -20,22 +20,16 @@ kotlin {
             jvmTarget.set(JvmTarget.JVM_1_8)
         }
     }
-    js {
-        browser()
-        useEsModules()
-        binaries.library()
-    }
     jvm("desktop") {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_25)
         }
     }
-    linuxX64()
-    mingwX64()
 
     sourceSets {
         commonMain.dependencies {
             api(libs.kotlin.reflect)
+            api(projects.core.util)
         }
         val jvmCommon by registering {
             dependsOn(commonMain.get())

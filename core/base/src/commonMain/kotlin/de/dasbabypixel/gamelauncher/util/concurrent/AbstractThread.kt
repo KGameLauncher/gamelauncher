@@ -4,14 +4,11 @@ import de.dasbabypixel.gamelauncher.logging.getLogger
 import de.dasbabypixel.gamelauncher.resource.AbstractGameResource
 import de.dasbabypixel.gamelauncher.resource.ResourceTracker
 
-abstract class AbstractThreadTask(tracker: ResourceTracker, override val thread: Thread) :
-    AbstractGameResource(tracker), ThreadTask {
-    companion object {
-        private val logger by getLogger()
-    }
+abstract class AbstractThreadTask(
+    tracker: ResourceTracker, override val thread: Thread
+) : AbstractGameResource(tracker, false), ThreadTask {
+    protected val logger by getLogger()
 
-    override val autoTrack: Boolean
-        get() = false
     protected open val customStart: Boolean
         get() = false
 
@@ -31,11 +28,6 @@ abstract class AbstractThreadTask(tracker: ResourceTracker, override val thread:
     abstract fun run0()
 
     final override fun run() {
-        try {
-            run0()
-        } catch (e: Throwable) {
-            logger.error("Uncaught exception in ${thread.name}", e)
-            stopTracking()
-        }
+        run0()
     }
 }

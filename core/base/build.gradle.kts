@@ -7,37 +7,11 @@ import java.nio.charset.Charset
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
-//    id("com.android.kotlin.multiplatform.library")
     alias(libs.plugins.shadow)
     id("gamelauncher-lwjgl")
 }
 
-tasks.withType<AbstractKotlinCompile<*>> {
-    compilerOptions.freeCompilerArgs.add("-Xexpect-actual-classes")
-}
-
-tasks.withType<JavaExec>().configureEach {
-    mainClass = lwjglMain
-    workingDir(project.mkdir("run"))
-    jvmArgs(lwjglDefaultDevArgs)
-    jvmArgs(lwjglDefaultDevInitSystemProperties.map { "-D${it.key}=${it.value}" })
-    jvmArgs("-Dgamelauncher.skipsysprops=true")
-    val charset = Charset.defaultCharset()
-    jvmArgs("-Dstdout.encoding=${charset.name()}", "-Dstderr.encoding=${charset.name()}")
-    standardInput = System.`in`
-    standardOutput = System.out
-    errorOutput = System.err
-}
-
 kotlin {
-//    android {
-//        namespace = "de.dasbabypixel.gamelauncher"
-//        compileSdk = 37
-//        minSdk = 24
-//        compilerOptions {
-//            jvmTarget.set(JvmTarget.JVM_1_8)
-//        }
-//    }
     jvm("desktop") {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_25)
@@ -51,10 +25,10 @@ kotlin {
             api(projects.core.logging)
             api(projects.core.util)
         }
-        val jvmCommon by registering {
+        val jvmCommon = register("jvmCommon") {
             dependsOn(commonMain.get())
         }
-        val desktopMain by getting {
+        named("desktopMain") {
             dependsOn(jvmCommon.get())
 
             dependencies {
@@ -104,8 +78,29 @@ kotlin {
                 //</editor-fold>
             }
         }
-//        val androidMain by getting {
-//            dependsOn(jvmCommon.get())
-//        }
+    }
+}
+
+tasks.withType<AbstractKotlinCompile<*>> {
+    compilerOptions.freeCompilerArgs.add("-Xexpect-actual-classes")
+}
+
+afterEvaluate {
+    // fucking kotlin is cringe and does not use #convention for properties so we need to double #afterEvaluate to override them
+    afterEvaluate {
+        tasks.named<JavaExec>("desktopRun") {
+            this.mainClass.set(lwjglMain)
+            this.mainClass.finalizeValue()
+
+            workingDir(layout.projectDirectory.dir("run").asFile)
+            jvmArgs(lwjglDefaultDevArgs)
+            jvmArgs(lwjglDefaultDevInitSystemProperties.map { "-D${it.key}=${it.value}" })
+            jvmArgs("-Dgamelauncher.skipsysprops=true")
+            val charset = Charset.defaultCharset()
+            jvmArgs("-Dstdout.encoding=${charset.name()}", "-Dstderr.encoding=${charset.name()}")
+            standardInput = System.`in`
+            standardOutput = System.out
+            errorOutput = System.err
+        }
     }
 }

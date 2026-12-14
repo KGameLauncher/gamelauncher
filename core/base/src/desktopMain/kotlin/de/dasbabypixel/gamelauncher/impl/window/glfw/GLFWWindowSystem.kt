@@ -4,16 +4,18 @@ import de.dasbabypixel.gamelauncher.impl.window.WindowBuilder
 import de.dasbabypixel.gamelauncher.impl.window.WindowSystem
 import de.dasbabypixel.gamelauncher.logging.getLogger
 import de.dasbabypixel.gamelauncher.resource.AbstractGameResource
-import de.dasbabypixel.gamelauncher.resource.SimpleResourceTracker
+import de.dasbabypixel.gamelauncher.resource.ResourceTracker
+import de.dasbabypixel.gamelauncher.service.ServiceRegistry
 import de.dasbabypixel.gamelauncher.util.concurrent.CompletableFuture
 import de.dasbabypixel.gamelauncher.util.concurrent.allComplete
 
-class GLFWWindowSystem : AbstractGameResource(SimpleResourceTracker.global), WindowSystem {
+class GLFWWindowSystem(tracker: ResourceTracker, val serviceRegistry: ServiceRegistry) : AbstractGameResource(tracker),
+    WindowSystem {
     private val logger by getLogger()
     private var id: Int = 0
     val windows: MutableSet<GLFWWindow> = HashSet()
     override fun createWindow(): WindowBuilder {
-        return GLFWWindowBuilder(this)
+        return GLFWWindowBuilder(tracker, this, serviceRegistry)
     }
 
     override fun init() {
@@ -29,7 +31,11 @@ class GLFWWindowSystem : AbstractGameResource(SimpleResourceTracker.global), Win
     }
 
     override fun takeOverInitialThread() {
-        GLFWThread.takeOverByGLFW()
+        GLFWThread.takeOverByGLFW(tracker, serviceRegistry)
+    }
+
+    override fun exit(): CompletableFuture<Unit> {
+        return cleanupAsync()
     }
 
     override fun cleanup0(): CompletableFuture<Unit> {

@@ -4,24 +4,27 @@ import de.dasbabypixel.gamelauncher.impl.api.util.logging.log4j.LWJGLLogging
 import de.dasbabypixel.gamelauncher.impl.vulkan.VulkanInitializer
 import de.dasbabypixel.gamelauncher.impl.window.WindowSystems
 import de.dasbabypixel.gamelauncher.logging.getLogger
-import de.dasbabypixel.gamelauncher.resource.SimpleResourceTracker
+import de.dasbabypixel.gamelauncher.resource.ResourceTracker
+import de.dasbabypixel.gamelauncher.service.ServiceRegistry
 
-object DesktopInitializer {
+class DesktopInitializer(val serviceRegistry: ServiceRegistry) {
     private val logger by getLogger()
     fun init(thread: StartupThread) {
 
-
-        LWJGLLogging.startReader()
+        serviceRegistry.singleInstance<LWJGLLogging>().startReader()
 
         initWindowAndRendering(thread)
     }
 
     private fun initWindowAndRendering(thread: StartupThread) {
-        WindowSystems.load()
-        val windowSystem = WindowSystems.selected()
+        val tracker = serviceRegistry.singleInstance<ResourceTracker>()
+        serviceRegistry.register { WindowSystems(tracker, serviceRegistry) }
+        val windowSystems = serviceRegistry.singleInstance<WindowSystems>()
+        windowSystems.load()
+        val windowSystem = windowSystems.selected()
         thread.selectedWindowSystem.complete(windowSystem)
 
-        VulkanInitializer.init(SimpleResourceTracker.global, windowSystem.getVulkanExtensions())
+        VulkanInitializer.init(serviceRegistry, serviceRegistry.singleInstance(), windowSystem.getVulkanExtensions())
 
         val window = windowSystem.createWindow().build().join()
         window.show().join()

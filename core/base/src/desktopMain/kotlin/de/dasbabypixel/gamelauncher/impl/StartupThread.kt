@@ -1,19 +1,17 @@
 package de.dasbabypixel.gamelauncher.impl
 
-import de.dasbabypixel.gamelauncher.impl.api.util.concurrent.DisruptorMPSC
 import de.dasbabypixel.gamelauncher.impl.window.WindowSystem
-import de.dasbabypixel.gamelauncher.resource.SimpleResourceTracker
 import de.dasbabypixel.gamelauncher.service.ServiceRegistry
 import de.dasbabypixel.gamelauncher.util.concurrent.AbstractThreadTask
 import de.dasbabypixel.gamelauncher.util.concurrent.CompletableFuture
-import de.dasbabypixel.gamelauncher.util.concurrent.EfficientMPSC
 import de.dasbabypixel.gamelauncher.util.concurrent.Thread
 import de.dasbabypixel.gamelauncher.util.concurrent.create
 
-class StartupThread(thread: Thread) : AbstractThreadTask(SimpleResourceTracker.global, thread) {
+class StartupThread(val serviceRegistry: ServiceRegistry, thread: Thread) :
+    AbstractThreadTask(serviceRegistry.singleInstance(), thread) {
     val selectedWindowSystem = CompletableFuture<WindowSystem>()
     override fun run0() {
-        DesktopInitializer.init(this)
+        DesktopInitializer(serviceRegistry).init(this)
 
         stopTracking()
     }
@@ -23,12 +21,8 @@ class StartupThread(thread: Thread) : AbstractThreadTask(SimpleResourceTracker.g
     }
 
     companion object {
-        init {
-            ServiceRegistry.global.register<EfficientMPSC> { DisruptorMPSC }
-        }
-
-        fun create(): StartupThread {
-            return Thread.create("StartupThread", ::StartupThread).also { thread ->
+        fun create(serviceRegistry: ServiceRegistry): StartupThread {
+            return Thread.create("StartupThread", { thread -> StartupThread(serviceRegistry, thread) }).also { thread ->
                 thread.start()
             }
         }

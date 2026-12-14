@@ -1,5 +1,6 @@
 package de.dasbabypixel.gamelauncher.logging
 
+import de.dasbabypixel.gamelauncher.impl.api.util.logging.log4j.Log4jPatternPlatformProvider
 import de.dasbabypixel.gamelauncher.impl.api.util.logging.slf4j.MarkerLogger
 import de.dasbabypixel.gamelauncher.impl.api.util.logging.slf4j.SLF4JLogger
 import de.dasbabypixel.gamelauncher.impl.api.util.logging.slf4j.SLF4JMarker
@@ -11,7 +12,7 @@ actual val loggingInstance: Lazy<LoggingInstance> = lazy { SLF4JLoggingInstance 
 
 object SLF4JLoggingInstance : LoggingInstance {
     override val platformPatternProvider: CustomPattern.PlatformProvider
-        get() = TODO("Not yet implemented")
+        get() = Log4jPatternPlatformProvider
 
     override fun <T : Any> getLogger(cls: KClass<T>): Logger {
         val c = if (cls.isCompanion) cls.java.declaringClass.kotlin else cls

@@ -2,7 +2,6 @@ package de.dasbabypixel.gamelauncher.impl.window.glfw
 
 import de.dasbabypixel.gamelauncher.logging.getLogger
 import de.dasbabypixel.gamelauncher.resource.ResourceTracker
-import de.dasbabypixel.gamelauncher.resource.SimpleResourceTracker
 import de.dasbabypixel.gamelauncher.service.ServiceRegistry
 import de.dasbabypixel.gamelauncher.util.GameException
 import de.dasbabypixel.gamelauncher.util.concurrent.AbstractExecutorThread
@@ -21,7 +20,7 @@ import org.lwjgl.system.MemoryStack
 class GLFWThread(tracker: ResourceTracker, serviceRegistry: ServiceRegistry, thread: Thread) :
     AbstractExecutorThread(tracker, serviceRegistry, thread, true) {
 
-    private val logger by getLogger("LWJGL")
+    private val logger1 by getLogger("LWJGL")
     val vulkanExtensions = CompletableFuture<Set<String>>()
 
     private val errorCallback = object : GLFWErrorCallback() {
@@ -31,7 +30,7 @@ class GLFWThread(tracker: ResourceTracker, serviceRegistry: ServiceRegistry, thr
         override fun invoke(errorCode: Int, descriptionId: Long) {
             val description = getDescription(descriptionId)
             val error = ERROR_CODES[errorCode]!!
-            logger.error("GLFW Error: {}({}) - {}", error, errorCode.toHexString(), description, Exception())
+            logger1.error("GLFW Error: {}({}) - {}", error, errorCode.toHexString(), description, Exception())
         }
     }
 
@@ -40,7 +39,7 @@ class GLFWThread(tracker: ResourceTracker, serviceRegistry: ServiceRegistry, thr
 
     override fun startExecuting() {
         track()
-        logger.debug("Initializing GLFW")
+        logger1.debug("Initializing GLFW")
 
         if (!glfwInit()) throw GameException("GLFW couldn't initialize")
         if (!GLFWVulkan.glfwVulkanSupported()) throw GameException("GLFWVulkan not supported")
@@ -68,7 +67,7 @@ class GLFWThread(tracker: ResourceTracker, serviceRegistry: ServiceRegistry, thr
     }
 
     override fun stopExecuting() {
-        logger.debug("Terminating GLFW")
+        logger1.debug("Terminating GLFW")
         errorCallback.free()
         initialized = false
         GLFW.glfwTerminate()
@@ -88,9 +87,9 @@ class GLFWThread(tracker: ResourceTracker, serviceRegistry: ServiceRegistry, thr
         /**
          * Let GLFW take over this thread. This will not return until GLFW is terminated.
          */
-        fun takeOverByGLFW() {
+        fun takeOverByGLFW(tracker: ResourceTracker, serviceRegistry: ServiceRegistry) {
             val thread = java.lang.Thread.currentThread().configureThirdPartyThread({ thread ->
-                GLFWThread(SimpleResourceTracker.global, ServiceRegistry.global, thread)
+                GLFWThread(tracker, serviceRegistry, thread)
             }, overwrite = true)
             thread.name = "GLFW-Thread"
             this.thread.complete(thread)

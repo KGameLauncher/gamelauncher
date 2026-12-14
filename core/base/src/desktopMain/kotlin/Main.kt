@@ -2,16 +2,16 @@ import de.dasbabypixel.gamelauncher.service.ServiceRegistry
 
 fun main() {
     println("ABC")
-
-    ServiceRegistry.global.register("abc") {
+    val reg = ServiceRegistry()
+    reg.register("abc") {
         "test"
     }
 
-    ServiceRegistry.global.register("def") {
+    reg.register("def") {
         "test2"
     }
 
-    val str: String by ServiceRegistry.global.lookupIdentifier("abc")
+    val str: String by reg.lookupIdentifier("abc")
 
     println(str)
 

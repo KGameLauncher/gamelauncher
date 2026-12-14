@@ -1,5 +1,6 @@
 package de.dasbabypixel.gamelauncher.resource
 
+import de.dasbabypixel.gamelauncher.logging.Logger
 import de.dasbabypixel.gamelauncher.logging.getLogger
 import de.dasbabypixel.gamelauncher.util.GameException
 import de.dasbabypixel.gamelauncher.util.concurrent.concurrentSet
@@ -19,9 +20,9 @@ class SimpleResourceTracker(override val enabled: Boolean = Debug.trackResources
         resources.remove(resource)
     }
 
-    fun exit() {
-        if (!enabled) return
-        for (resource in resources) {
+    fun exitAndValidate(logger: Logger) {
+        exit().forEach { resourceLeak ->
+            val resource = resourceLeak.resource
             if (resource is GameResource.StackCapable) {
                 val ex = GameException("Stack: ${resource.creationThreadName}")
                 resource.creationStack?.let { ex.stackTrace = it }
@@ -33,7 +34,8 @@ class SimpleResourceTracker(override val enabled: Boolean = Debug.trackResources
         }
     }
 
-    companion object {
-        val global: SimpleResourceTracker = SimpleResourceTracker()
+    fun exit(): List<GameResourceLeak> {
+        if (!enabled) return emptyList()
+        return resources.map { GameResourceLeak(it) }.also { resources.clear() }
     }
 }

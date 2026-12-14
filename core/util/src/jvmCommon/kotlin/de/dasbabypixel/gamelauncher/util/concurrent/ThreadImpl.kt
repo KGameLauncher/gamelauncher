@@ -51,8 +51,6 @@ internal class ThreadImpl(val thread: JThread, threadTaskFactory: ThreadTaskFact
         get() = task.cleanedUp
     override val cleanupFuture: CompletableFuture<Unit>
         get() = task.cleanupFuture
-
-    override fun cleanupAsync(): CompletableFuture<Unit> = task.cleanupAsync()
 }
 
 private object ExternalTaskFactory : ThreadTaskFactory {

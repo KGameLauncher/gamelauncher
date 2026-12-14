@@ -245,7 +245,6 @@ object Log4jConfiguration {
         LWJGLLogLevels.register(logLevelRegistry, customPatterns)
         val configuration = createConfiguration(logLevelRegistry, patternRegistry, customPatterns, useAnsi, lineReader)
         Configurator.reconfigure(configuration)
-        JvmLogging.init()
         System.setOut(LoggingPrintStream(SLF4JLogger(LoggerFactory.getLogger("stdout"))))
         System.setErr(LoggingPrintStream(SLF4JLogger(LoggerFactory.getLogger("stderr"))))
     }
