@@ -1,17 +1,17 @@
 package de.dasbabypixel.gamelauncher.impl
 
+import de.dasbabypixel.gamelauncher.impl.api.util.logging.LoggingInitializer
 import de.dasbabypixel.gamelauncher.impl.api.util.logging.log4j.LWJGLLogging
 import de.dasbabypixel.gamelauncher.impl.vulkan.VulkanInitializer
 import de.dasbabypixel.gamelauncher.impl.window.WindowSystems
-import de.dasbabypixel.gamelauncher.logging.getLogger
 import de.dasbabypixel.gamelauncher.resource.ResourceTracker
 import de.dasbabypixel.gamelauncher.service.ServiceRegistry
 
 class DesktopInitializer(val serviceRegistry: ServiceRegistry) {
-    private val logger by getLogger()
     fun init(thread: StartupThread) {
-
-        serviceRegistry.singleInstance<LWJGLLogging>().startReader()
+        LoggingInitializer.initializedFuture.thenRun {
+            serviceRegistry.singleInstance<LWJGLLogging>().startReader()
+        }
 
         initWindowAndRendering(thread)
     }

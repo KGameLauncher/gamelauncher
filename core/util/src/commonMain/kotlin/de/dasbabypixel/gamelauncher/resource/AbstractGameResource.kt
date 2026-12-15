@@ -30,22 +30,26 @@ abstract class AbstractGameResource : GameResource.StackCapable {
 
     val autoTrack: Boolean
 
-    constructor(tracker: ResourceTracker) : this(tracker, true)
+    constructor(tracker: ResourceTracker) : this(tracker, true, 1u)
 
-    constructor(tracker: ResourceTracker, autoTrack: Boolean) {
+    constructor(tracker: ResourceTracker, autoTrack: Boolean) : this(tracker, autoTrack, 1u)
+
+    constructor(tracker: ResourceTracker, autoTrack: Boolean, dropAdditional: UInt) {
         this.tracker = tracker
         this.autoTrack = autoTrack
 
         if (this.autoTrack) {
-            track(dropStack = 2u)
+            track(dropStack = 3u + dropAdditional)
         }
     }
 
     fun stopTracking() = stopTracking(tracker)
 
     protected fun track(thread: Thread? = null, dropStack: UInt = 0u) {
-        if (!created.compareAndSet(expectedValue = false,
-                newValue = true)
+        if (!created.compareAndSet(
+                expectedValue = false,
+                newValue = true
+            )
         ) throw IllegalStateException("Already tracked")
         if (tracker.enabled) {
             val thread = thread ?: currentThread

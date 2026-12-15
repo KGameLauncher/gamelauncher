@@ -4,16 +4,13 @@ import de.dasbabypixel.gamelauncher.logging.getLogger
 import de.dasbabypixel.gamelauncher.resource.ResourceTracker
 import de.dasbabypixel.gamelauncher.service.ServiceRegistry
 import de.dasbabypixel.gamelauncher.util.GameException
-import de.dasbabypixel.gamelauncher.util.concurrent.AbstractExecutorThread
-import de.dasbabypixel.gamelauncher.util.concurrent.CompletableFuture
-import de.dasbabypixel.gamelauncher.util.concurrent.Thread
-import de.dasbabypixel.gamelauncher.util.concurrent.configureThirdPartyThread
-import de.dasbabypixel.gamelauncher.util.concurrent.currentThread
+import de.dasbabypixel.gamelauncher.util.concurrent.*
 import org.lwjgl.glfw.GLFW
 import org.lwjgl.glfw.GLFW.glfwInit
 import org.lwjgl.glfw.GLFW.glfwSetErrorCallback
 import org.lwjgl.glfw.GLFWErrorCallback
 import org.lwjgl.glfw.GLFWVulkan
+import org.lwjgl.glfw.GLFWVulkan.glfwVulkanSupported
 import org.lwjgl.system.APIUtil
 import org.lwjgl.system.MemoryStack
 
@@ -42,7 +39,7 @@ class GLFWThread(tracker: ResourceTracker, serviceRegistry: ServiceRegistry, thr
         logger1.debug("Initializing GLFW")
 
         if (!glfwInit()) throw GameException("GLFW couldn't initialize")
-        if (!GLFWVulkan.glfwVulkanSupported()) throw GameException("GLFWVulkan not supported")
+        if (!glfwVulkanSupported()) throw GameException("GLFWVulkan not supported")
         glfwSetErrorCallback(errorCallback)
         initialized = true
 //        GLFWMonitors.init()

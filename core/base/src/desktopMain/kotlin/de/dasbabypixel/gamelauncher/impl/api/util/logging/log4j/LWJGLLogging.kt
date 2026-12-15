@@ -6,19 +6,11 @@ import de.dasbabypixel.gamelauncher.GameLauncher
 import de.dasbabypixel.gamelauncher.logging.CustomPatterns
 import de.dasbabypixel.gamelauncher.logging.JvmLogging
 import de.dasbabypixel.gamelauncher.logging.LogLevelRegistry
-import de.dasbabypixel.gamelauncher.logging.LoggingPrintStream
 import de.dasbabypixel.gamelauncher.logging.PatternRegistry
-import de.dasbabypixel.gamelauncher.logging.SLF4JLoggingInstance
-import de.dasbabypixel.gamelauncher.logging.getLogger
-import de.dasbabypixel.gamelauncher.logging.withDefaultMarker
 import de.dasbabypixel.gamelauncher.resource.ResourceTracker
 import de.dasbabypixel.gamelauncher.service.ServiceRegistry
 import de.dasbabypixel.gamelauncher.util.DesktopConfig
-import de.dasbabypixel.gamelauncher.util.concurrent.AbstractThreadTask
-import de.dasbabypixel.gamelauncher.util.concurrent.CompletableFuture
-import de.dasbabypixel.gamelauncher.util.concurrent.Thread
-import de.dasbabypixel.gamelauncher.util.concurrent.create
-import de.dasbabypixel.gamelauncher.util.concurrent.sleep
+import de.dasbabypixel.gamelauncher.util.concurrent.*
 import de.dasbabypixel.gamelauncher.util.debug.Debug
 import org.jline.reader.EndOfFileException
 import org.jline.reader.LineReader
@@ -26,7 +18,6 @@ import org.jline.reader.LineReaderBuilder
 import org.jline.reader.UserInterruptException
 import org.jline.terminal.Terminal
 import org.jline.terminal.TerminalBuilder
-import org.lwjgl.system.APIUtil
 import java.io.Console
 import java.util.logging.Level
 import java.util.logging.Logger
@@ -34,9 +25,6 @@ import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 class LWJGLLogging(val tracker: ResourceTracker, val serviceRegistry: ServiceRegistry) {
-    val loggingInstance = SLF4JLoggingInstance
-    private val logger by getLogger()
-
     init {
         Logger.getLogger("org.jline").level = Level.ALL
 
@@ -91,12 +79,6 @@ class LWJGLLogging(val tracker: ResourceTracker, val serviceRegistry: ServiceReg
         reader.variable(LineReader.HISTORY_SIZE, 500)
         reader.variable(LineReader.HISTORY_FILE_SIZE, 2500)
         reader.variable(LineReader.COMPLETION_STYLE_LIST_BACKGROUND, "inverse")
-
-        if (Debug.debug) {
-            val stream = LoggingPrintStream(logger.withDefaultMarker("LWJGL"), printLocation = true)
-            org.lwjgl.system.Configuration.DEBUG_STREAM.set(stream)
-            if (APIUtil.DEBUG_STREAM != stream) error("Failed to inject debug logging into LWJGL")
-        }
     }
 
     fun startReader() {

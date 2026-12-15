@@ -5,6 +5,8 @@ import de.dasbabypixel.gamelauncher.resource.ResourceTracker
 import de.dasbabypixel.gamelauncher.service.ServiceRegistry
 import de.dasbabypixel.gamelauncher.util.GameException
 import de.dasbabypixel.gamelauncher.util.function.GameCallable
+import de.dasbabypixel.gamelauncher.util.function.GameRunnable
+import de.dasbabypixel.gamelauncher.util.function.toCallable
 import de.dasbabypixel.gamelauncher.util.stack.StackTrace
 import de.dasbabypixel.gamelauncher.util.stack.StackTraceSnapshot
 import kotlin.concurrent.Volatile
@@ -105,7 +107,9 @@ abstract class AbstractExecutorThread(
         }
     }
 
-    override fun <T> submit(callable: GameCallable<T>): CompletableFuture<T> {
+    override fun submitGR(runnable: GameRunnable): CompletableFuture<Unit> = submitGC(runnable.toCallable())
+
+    override fun <T> submitGC(callable: GameCallable<T>): CompletableFuture<T> {
         if (exit) throw GameException("No new tasks can be submitted. The executor has been shut down")
         val fut = CompletableFuture<T>()
         if (currentThread == this) {
@@ -116,6 +120,10 @@ abstract class AbstractExecutorThread(
             signal()
         }
         return fut
+    }
+
+    override fun execute(p0: Runnable) {
+        submitGR { p0.run() }
     }
 
     private fun exit(): CompletableFuture<Unit> {

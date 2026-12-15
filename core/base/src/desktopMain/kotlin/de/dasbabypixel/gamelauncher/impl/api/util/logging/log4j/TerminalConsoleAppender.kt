@@ -1,5 +1,6 @@
 package de.dasbabypixel.gamelauncher.impl.api.util.logging.log4j
 
+import de.dasbabypixel.gamelauncher.logging.JvmLogging
 import org.apache.logging.log4j.core.Appender
 import org.apache.logging.log4j.core.Core
 import org.apache.logging.log4j.core.Filter
@@ -27,6 +28,7 @@ class TerminalConsoleAppender(
 ) : AbstractAppender(name, filter, layout, ignoreExceptions, properties), LocationAware {
 
     override fun append(event: LogEvent) {
+        JvmLogging.out.println(event.javaClass.name)
         print(layout.toSerializable(event).toString())
     }
 

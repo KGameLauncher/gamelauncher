@@ -5,14 +5,7 @@ import de.dasbabypixel.gamelauncher.impl.vulkan.vk.structs.VKPhysicalDevice
 import de.dasbabypixel.gamelauncher.impl.vulkan.vk.structs.VKSurface
 import org.lwjgl.system.MemoryStack
 import org.lwjgl.system.MemoryUtil
-import org.lwjgl.vulkan.KHRPortabilitySubset
-import org.lwjgl.vulkan.KHRSurface
-import org.lwjgl.vulkan.KHRSwapchain
-import org.lwjgl.vulkan.KHRSwapchainMaintenance1
-import org.lwjgl.vulkan.VK10
-import org.lwjgl.vulkan.VkPhysicalDeviceFeatures
-import org.lwjgl.vulkan.VkPhysicalDeviceProperties
-import org.lwjgl.vulkan.VkQueueFamilyProperties
+import org.lwjgl.vulkan.*
 
 object VulkanDeviceSelection {
     private val requiredDeviceExtensions = mutableSetOf(KHRSwapchain.VK_KHR_SWAPCHAIN_EXTENSION_NAME)
