@@ -4,7 +4,11 @@ import de.dasbabypixel.gamelauncher.logging.getLogger
 import de.dasbabypixel.gamelauncher.resource.ResourceTracker
 import de.dasbabypixel.gamelauncher.service.ServiceRegistry
 import de.dasbabypixel.gamelauncher.util.GameException
-import de.dasbabypixel.gamelauncher.util.concurrent.*
+import de.dasbabypixel.gamelauncher.util.concurrent.AbstractExecutorThread
+import de.dasbabypixel.gamelauncher.util.concurrent.CompletableFuture
+import de.dasbabypixel.gamelauncher.util.concurrent.Thread
+import de.dasbabypixel.gamelauncher.util.concurrent.configureThirdPartyThread
+import de.dasbabypixel.gamelauncher.util.concurrent.currentThread
 import org.lwjgl.glfw.GLFW
 import org.lwjgl.glfw.GLFW.glfwInit
 import org.lwjgl.glfw.GLFW.glfwSetErrorCallback
@@ -13,6 +17,7 @@ import org.lwjgl.glfw.GLFWVulkan
 import org.lwjgl.glfw.GLFWVulkan.glfwVulkanSupported
 import org.lwjgl.system.APIUtil
 import org.lwjgl.system.MemoryStack
+import java.lang.Thread as JThread
 
 class GLFWThread(tracker: ResourceTracker, serviceRegistry: ServiceRegistry, thread: Thread) :
     AbstractExecutorThread(tracker, serviceRegistry, thread, true) {
@@ -85,7 +90,7 @@ class GLFWThread(tracker: ResourceTracker, serviceRegistry: ServiceRegistry, thr
          * Let GLFW take over this thread. This will not return until GLFW is terminated.
          */
         fun takeOverByGLFW(tracker: ResourceTracker, serviceRegistry: ServiceRegistry) {
-            val thread = java.lang.Thread.currentThread().configureThirdPartyThread({ thread ->
+            val thread = JThread.currentThread().configureThirdPartyThread({ thread ->
                 GLFWThread(tracker, serviceRegistry, thread)
             }, overwrite = true)
             thread.name = "GLFW-Thread"

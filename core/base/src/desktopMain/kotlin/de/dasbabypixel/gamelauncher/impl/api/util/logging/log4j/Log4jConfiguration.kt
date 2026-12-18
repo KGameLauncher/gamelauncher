@@ -105,9 +105,10 @@ object Log4jConfiguration {
 
         val logTypeList = logLevelRegistry.levels()
         Level.values()
-        val logger = builder.newRootLogger(Level.ALL, true)
-        val stdout = builder.newLogger("stdout", Level.ALL, true).configureOut()
-        val stderr = builder.newLogger("stderr", Level.ALL, true).configureOut()
+        val baseLevel = Level.INFO
+        val logger = builder.newRootLogger(baseLevel, true)
+        val stdout = builder.newLogger("stdout", baseLevel, true).configureOut()
+        val stderr = builder.newLogger("stderr", baseLevel, true).configureOut()
 
 //        builder.setStatusLevel(Level.WARN)
 

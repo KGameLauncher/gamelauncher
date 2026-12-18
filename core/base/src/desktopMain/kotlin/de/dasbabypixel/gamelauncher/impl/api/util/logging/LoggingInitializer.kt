@@ -1,7 +1,13 @@
 package de.dasbabypixel.gamelauncher.impl.api.util.logging
 
 import de.dasbabypixel.gamelauncher.impl.api.util.logging.log4j.LWJGLLogging
-import de.dasbabypixel.gamelauncher.logging.*
+import de.dasbabypixel.gamelauncher.logging.Logger
+import de.dasbabypixel.gamelauncher.logging.LoggingInstance
+import de.dasbabypixel.gamelauncher.logging.LoggingPrintStream
+import de.dasbabypixel.gamelauncher.logging.SLF4JLoggingInstance
+import de.dasbabypixel.gamelauncher.logging.getLogger
+import de.dasbabypixel.gamelauncher.logging.loggingInstance
+import de.dasbabypixel.gamelauncher.logging.withDefaultMarker
 import de.dasbabypixel.gamelauncher.service.ServiceRegistry
 import de.dasbabypixel.gamelauncher.util.concurrent.CompletableFuture
 import de.dasbabypixel.gamelauncher.util.concurrent.configureThirdPartyThread
@@ -37,10 +43,8 @@ object LoggingInitializer {
         }
 
         if (Debug.debug) {
-            val stream = LoggingPrintStream(
-                getLogger<LoggingInitializer>().value.withDefaultMarker("LWJGL"),
-                printLocation = true
-            )
+            val stream = LoggingPrintStream(getLogger<LoggingInitializer>().value.withDefaultMarker("LWJGL"),
+                printLocation = true)
             org.lwjgl.system.Configuration.DEBUG_STREAM.set(stream)
             if (APIUtil.DEBUG_STREAM != stream) error("Failed to inject debug logging into LWJGL")
         }

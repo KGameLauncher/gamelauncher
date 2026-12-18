@@ -106,6 +106,10 @@ class VulkanSwapChain(
             if (modes.contains(KHRSurface.VK_PRESENT_MODE_MAILBOX_KHR)) {
                 return KHRSurface.VK_PRESENT_MODE_MAILBOX_KHR
             }
+            // This may result in tearing. Required if we want uncapped FPS and don't have MAILBOX though
+            if (modes.contains(KHRSurface.VK_PRESENT_MODE_IMMEDIATE_KHR)) {
+                return KHRSurface.VK_PRESENT_MODE_IMMEDIATE_KHR
+            }
             if (!modes.contains(KHRSurface.VK_PRESENT_MODE_FIFO_KHR)) throw GameException("FIFO present mode not supported")
             return KHRSurface.VK_PRESENT_MODE_FIFO_KHR
         }

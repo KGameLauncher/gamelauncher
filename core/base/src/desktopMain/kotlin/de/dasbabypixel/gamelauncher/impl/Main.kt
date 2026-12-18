@@ -2,15 +2,16 @@ package de.dasbabypixel.gamelauncher.impl
 
 import de.dasbabypixel.gamelauncher.GameLauncher
 import de.dasbabypixel.gamelauncher.impl.api.util.concurrent.DisruptorMPSC
+import de.dasbabypixel.gamelauncher.impl.api.util.logging.LazyBufferingLoggingInstance
 import de.dasbabypixel.gamelauncher.impl.api.util.logging.LoggingInitializer
 import de.dasbabypixel.gamelauncher.logging.JvmLogging
-import de.dasbabypixel.gamelauncher.impl.api.util.logging.LazyBufferingLoggingInstance
 import de.dasbabypixel.gamelauncher.logging.SLF4JLoggingInstance
 import de.dasbabypixel.gamelauncher.logging.getLogger
 import de.dasbabypixel.gamelauncher.logging.loggingInstanceDirect
 import de.dasbabypixel.gamelauncher.resource.ResourceTracker
 import de.dasbabypixel.gamelauncher.resource.SimpleResourceTracker
 import de.dasbabypixel.gamelauncher.service.ServiceRegistry
+import de.dasbabypixel.gamelauncher.util.Config
 import de.dasbabypixel.gamelauncher.util.concurrent.EfficientMPSC
 import de.dasbabypixel.gamelauncher.util.concurrent.configureThirdPartyThread
 import de.dasbabypixel.gamelauncher.util.time.nanoTime
@@ -27,6 +28,9 @@ class Main {
 
 fun main() {
     Main.startupNanos
+    if (Config.release() && !Config.debug()) {
+        Configuration.DISABLE_CHECKS.set(true)
+    }
     val serviceRegistry = ServiceRegistry(true)
     serviceRegistry.register<SimpleResourceTracker> { SimpleResourceTracker(true) }
     serviceRegistry.register<ResourceTracker> { serviceRegistry.singleInstance<SimpleResourceTracker>() }

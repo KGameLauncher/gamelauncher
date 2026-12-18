@@ -39,6 +39,9 @@ class GLFWRenderThread(
     private lateinit var commandBuffers: List<VulkanCommandBuffer>
     private var swapChainValid = false
 
+    private var lastFpsStart = 0L
+    private var fpsCounter = 0
+
     @Volatile
     private var framebufferResized = false
     private var frameIndex = 0
@@ -62,6 +65,8 @@ class GLFWRenderThread(
 
         swapChainValid = true
 
+        lastFpsStart = System.nanoTime()
+
         signal()
     }
 
@@ -77,6 +82,13 @@ class GLFWRenderThread(
             logger.debug("Skipping frame, swapChain invalid")
             return
         }
+
+        if (lastFpsStart + 1_000_000_000L < System.nanoTime()) {
+            lastFpsStart += 1_000_000_000L
+            fpsCounter = 0
+        }
+        fpsCounter++
+
         MemoryStack.stackPush().use { stack ->
 
             val pImageIndex = stack.mallocInt(1)
@@ -163,14 +175,19 @@ class GLFWRenderThread(
     override fun stopExecuting() {
         device.waitIdle()
 
-        val objects =
-            inFlightFences + presentCompleteSemaphores + commandBuffers + listOf(commandPool, graphicsPipeline)
+        val objects = buildList {
+            addAll(inFlightFences)
+            addAll(presentCompleteSemaphores)
+            addAll(commandBuffers)
+            add(commandPool)
+            add(graphicsPipeline)
+        }
         objects.map { it.cleanupAsync() }.allComplete().resultNow()
         cleanupSwapChain()
     }
 
     override fun preLoop() {
-        workSignal.await()
+//        workSignal.await()
     }
 
     override fun postLoop() {

@@ -8,13 +8,19 @@ import de.dasbabypixel.gamelauncher.logging.Marker
 import de.dasbabypixel.gamelauncher.logging.SLF4JLoggingInstance
 import de.dasbabypixel.gamelauncher.resource.AbstractGameResource
 import de.dasbabypixel.gamelauncher.resource.ResourceTracker
-import de.dasbabypixel.gamelauncher.util.concurrent.*
+import de.dasbabypixel.gamelauncher.util.concurrent.CompletableFuture
+import de.dasbabypixel.gamelauncher.util.concurrent.Executors
+import de.dasbabypixel.gamelauncher.util.concurrent.currentThread
 import de.dasbabypixel.gamelauncher.util.concurrent.locks.Lock
 import de.dasbabypixel.gamelauncher.util.concurrent.locks.ReentrantLock
 import de.dasbabypixel.gamelauncher.util.concurrent.locks.withLock
+import de.dasbabypixel.gamelauncher.util.concurrent.newWorkStealingPool
+import org.apache.logging.log4j.Level
 import org.apache.logging.log4j.LogManager
 import org.apache.logging.log4j.MarkerManager
-import org.apache.logging.log4j.message.Message
+import org.apache.logging.log4j.core.impl.Log4jLogEvent
+import org.apache.logging.log4j.message.ParameterizedMessage
+import org.apache.logging.log4j.message.SimpleMessage
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
@@ -22,9 +28,8 @@ class LazyBufferingLoggingInstance(tracker: ResourceTracker, val future: Complet
     AbstractGameResource(tracker), LoggingInstance {
     private val executor = Executors.newWorkStealingPool(tracker, "LoggingLoader")
 
-    override fun getLogger(name: String): LazyBufferingLogger = LazyBufferingLogger(
-        this, name, future.thenApplyAsync(executor) { it.getLogger(name) }, 1024u
-    )
+    override fun getLogger(name: String): LazyBufferingLogger =
+        LazyBufferingLogger(this, name, future.thenApplyAsync(executor) { it.getLogger(name) }, 4096u)
 
     override fun getMarker(marker: String): Marker = LazyBufferingMarker(marker)
 
@@ -42,11 +47,9 @@ class LazyBufferingMarker(val str: String) : Marker {
     val marker: AtomicReference<Marker?> = AtomicReference(null)
 }
 
-class Log4jLogger(val marker: org.apache.logging.log4j.Marker?, val logger: org.apache.logging.log4j.Logger)
+class Log4jLogger(val marker: org.apache.logging.log4j.Marker?, val logger: org.apache.logging.log4j.core.Logger)
 
-class WrappedMessage(val threadName: String, val timestamp: Long, val message: Message)
-
-class LogEntry(val thread: Thread, val timestamp: Long, val f: (Logger) -> Unit)
+class LogEntry(val logFunction: (Log4jLogger) -> Unit)
 
 @OptIn(ExperimentalAtomicApi::class)
 class LazyBufferingLogger(
@@ -56,7 +59,9 @@ class LazyBufferingLogger(
     val maxBufferSize: UInt
 ) : Logger {
     private var requests: ArrayList<LogEntry>? = ArrayList()
-    private val log4jFuture = future.thenApply { Log4jLogger(it.marker(), LogManager.getLogger(it.name)!!) }
+    val log4jFuture = future.thenApply {
+        Log4jLogger(it.marker(), LogManager.getLogger(it.name) as org.apache.logging.log4j.core.Logger)
+    }
     private val requestsDone = CompletableFuture<Unit>()
     private val lock: Lock = ReentrantLock()
 
@@ -65,19 +70,79 @@ class LazyBufferingLogger(
     }
 
     init {
-        future.thenAccept { logger -> onLoad(logger) }
+        log4jFuture.thenAccept { logger -> onLoad(logger) }
     }
 
-    fun log() {
+    private inline fun log(
+        level: Level,
+        m: LazyBufferingMarker? = null,
+        crossinline directLogger: (org.apache.logging.log4j.Logger, org.apache.logging.log4j.Marker?) -> Unit,
+        crossinline lazyLogger: (Log4jLogEvent.Builder) -> Unit
+    ) {
+        if (log4jFuture.isDone) {
+            val logger = log4jFuture.resultNow()
+            val marker = m?.let { MarkerManager.getMarker(it.str)!! } ?: logger.marker
+            if (logger.logger.isEnabled(level, marker)) {
+                directLogger(logger.logger, marker)
+            }
+        } else {
+            val thread = currentThread
+            val threadName = thread.name
+            val timestamp = System.currentTimeMillis()
 
+            val runner: (Log4jLogger) -> Unit = { logger ->
+                val marker = m?.let { MarkerManager.getMarker(it.str)!! } ?: logger.marker
+                if (logger.logger.isEnabled(level, marker)) {
+                    val builder = Log4jLogEvent.newBuilder()
+                        .setLevel(level)
+                        .setThreadName(threadName)
+                        .setMarker(marker)
+                        .setTimeMillis(timestamp)
+                        .setIncludeLocation(false)
+                        .setLoggerName(logger.logger.name)
+
+                    lazyLogger(builder)
+
+                    logger.logger.get().log(builder.build())
+                }
+            }
+
+            val bufferFull = lock.withLock {
+                if (future.isDone) {
+                    true
+                } else {
+                    val requests = this.requests!!
+                    if (requests.size.toUInt() >= maxBufferSize) {
+                        true
+                    } else {
+                        requests.add(LogEntry(runner))
+                        false
+                    }
+                }
+            }
+            if (bufferFull) {
+                requestsDone.join()
+                runner(log4jFuture.join())
+            }
+        }
+    }
+
+    private fun onLoad(logger: Log4jLogger) {
+        if (!future.isDone) kotlin.error("future should be done by now")
+        lock.withLock {
+            val requests = this.requests
+            if (requests != null) {
+                requests.forEach { it.logFunction(logger) }
+                this.requests = null
+            }
+        }
+        requestsDone.complete(Unit)
     }
 
     internal fun withDefaultMarker(marker: Marker): LazyBufferingLogger {
-        return LazyBufferingLogger(
-            instance, name, future.thenApply {
-                instance.future.resultNow()!!.withDefaultMarker(it, marker.convert())
-            }, 1024u
-        )
+        return LazyBufferingLogger(instance, name, future.thenApply {
+            instance.future.resultNow()!!.withDefaultMarker(it, marker.convert())
+        }, 1024u)
     }
 
     private fun Marker.convert(): Marker {
@@ -88,137 +153,192 @@ class LazyBufferingLogger(
         return if (this.marker.compareAndSet(null, m)) m else this.marker.load()!!
     }
 
-    private fun onLoad(logger: Logger) {
-        if (!future.isDone) kotlin.error("future should be done by now")
-        lock.withLock {
-            val requests = this.requests
-            if (requests != null) {
-                requests.forEach { it.f(logger) }
-                this.requests = null
-            }
-        }
-        requestsDone.complete(Unit)
-    }
+    override fun debug(msg: String) =
+        log(Level.DEBUG, null, { l, m -> l.debug(m, msg) }, { it.setMessage(SimpleMessage(msg)) })
 
-    private fun request(f: (Logger) -> Unit) {
-        val timestamp = System.currentTimeMillis()
-        if (future.isDone) {
-            requestsDone.join()
-            f(future.join())
-        } else {
-            val directlyExecute = lock.withLock {
-                if (future.isDone) {
-                    true
-                } else {
-                    val requests = this.requests!!
-                    if (requests.size.toUInt() >= maxBufferSize) {
-                        true
-                    } else {
-                        requests.add(LogEntry(currentThread, timestamp, f))
-                        false
-                    }
-                }
-            }
-            if (directlyExecute) {
-                requestsDone.join()
-                f(future.join())
-            }
-        }
-    }
+    override fun debug(format: String, arg: Any?) = log(Level.DEBUG,
+        null,
+        { l, m -> l.debug(m, format, arg) },
+        { it.setMessage(ParameterizedMessage(format, arg)) })
 
-    override fun debug(msg: String) = request { it.debug(msg) }
+    override fun debug(format: String, arg1: Any?, arg2: Any?) =
+        log(Level.DEBUG, null, { l, m -> l.debug(m, format, arg1, arg2) }, {
+            it.setMessage(ParameterizedMessage(format, arg1, arg2))
+        })
 
-    override fun debug(format: String, arg: Any?) = request { it.debug(format, arg) }
+    override fun debug(format: String, vararg arguments: Any?) =
+        log(Level.DEBUG, null, { l, m -> l.debug(m, format, *arguments) }, {
+            it.setMessage(ParameterizedMessage(format, arguments))
+        })
 
-    override fun debug(format: String, arg1: Any?, arg2: Any?) = request { it.debug(format, arg1, arg2) }
+    override fun debug(msg: String, t: Throwable) =
+        log(Level.DEBUG, null, { l, m -> l.debug(m, msg, t) }, { it.setMessage(SimpleMessage(msg)).setThrown(t) })
 
-    override fun debug(format: String, vararg arguments: Any?) = request { it.debug(format, *arguments) }
+    override fun debug(marker: Marker, msg: String) =
+        log(Level.DEBUG, marker as LazyBufferingMarker, { l, m -> l.debug(m, msg) }, {
+            it.setMessage(SimpleMessage(msg))
+        })
 
-    override fun debug(msg: String, t: Throwable) = request { it.debug(msg, t) }
-
-    override fun debug(marker: Marker, msg: String) = request { it.debug(marker.convert(), msg) }
-
-    override fun debug(marker: Marker, format: String, arg: Any?) = request { it.debug(marker.convert(), format, arg) }
+    override fun debug(marker: Marker, format: String, arg: Any?) =
+        log(Level.DEBUG, marker as LazyBufferingMarker, { l, m -> l.debug(m, format, arg) }, {
+            it.setMessage(ParameterizedMessage(format, arg))
+        })
 
     override fun debug(
         marker: Marker, format: String, arg1: Any?, arg2: Any?
-    ) = request { it.debug(marker.convert(), format, arg1, arg2) }
+    ) = log(Level.DEBUG, marker as LazyBufferingMarker, { l, m -> l.debug(m, format, arg1, arg2) }, {
+        it.setMessage(ParameterizedMessage(format, arg1, arg2))
+    })
 
     override fun debug(
         marker: Marker, format: String, vararg arguments: Any?
-    ) = request { it.debug(marker.convert(), format, *arguments) }
+    ) = log(Level.DEBUG, marker as LazyBufferingMarker, { l, m -> l.debug(m, format, *arguments) }, {
+        it.setMessage(ParameterizedMessage(format, *arguments))
+    })
 
-    override fun debug(marker: Marker, msg: String, t: Throwable) = request { it.debug(marker.convert(), msg, t) }
+    override fun debug(marker: Marker, msg: String, t: Throwable) =
+        log(Level.DEBUG, marker as LazyBufferingMarker, { l, m -> l.debug(m, msg, t) }, {
+            it.setMessage(SimpleMessage(msg)).setThrown(t)
+        })
 
-    override fun info(msg: String) = request { it.info(msg) }
+    override fun info(msg: String) =
+        log(Level.INFO, null, { l, m -> l.info(m, msg) }, { it.setMessage(SimpleMessage(msg)) })
 
-    override fun info(format: String, arg: Any?) = request { it.info(format, arg) }
+    override fun info(format: String, arg: Any?) =
+        log(Level.INFO, null, { l, m -> l.info(m, format, arg) }, { it.setMessage(ParameterizedMessage(format, arg)) })
 
-    override fun info(format: String, arg1: Any?, arg2: Any?) = request { it.info(format, arg1, arg2) }
+    override fun info(format: String, arg1: Any?, arg2: Any?) =
+        log(Level.INFO, null, { l, m -> l.info(m, format, arg1, arg2) }, {
+            it.setMessage(ParameterizedMessage(format, arg1, arg2))
+        })
 
-    override fun info(format: String, vararg arguments: Any?) = request { it.info(format, *arguments) }
+    override fun info(format: String, vararg arguments: Any?) =
+        log(Level.INFO, null, { l, m -> l.info(m, format, *arguments) }, {
+            it.setMessage(ParameterizedMessage(format, arguments))
+        })
 
-    override fun info(msg: String, t: Throwable) = request { it.info(msg, t) }
+    override fun info(msg: String, t: Throwable) =
+        log(Level.INFO, null, { l, m -> l.info(m, msg, t) }, { it.setMessage(SimpleMessage(msg)).setThrown(t) })
 
-    override fun info(marker: Marker, msg: String) = request { it.info(marker.convert(), msg) }
+    override fun info(marker: Marker, msg: String) =
+        log(Level.INFO, marker as LazyBufferingMarker, { l, m -> l.info(m, msg) }, {
+            it.setMessage(SimpleMessage(msg))
+        })
 
-    override fun info(marker: Marker, format: String, arg: Any?) = request { it.info(marker.convert(), format, arg) }
+    override fun info(marker: Marker, format: String, arg: Any?) =
+        log(Level.INFO, marker as LazyBufferingMarker, { l, m -> l.info(m, format, arg) }, {
+            it.setMessage(ParameterizedMessage(format, arg))
+        })
 
     override fun info(
         marker: Marker, format: String, arg1: Any?, arg2: Any?
-    ) = request { it.info(marker.convert(), format, arg1, arg2) }
+    ) = log(Level.INFO, marker as LazyBufferingMarker, { l, m -> l.info(m, format, arg1, arg2) }, {
+        it.setMessage(ParameterizedMessage(format, arg1, arg2))
+    })
 
     override fun info(
         marker: Marker, format: String, vararg arguments: Any?
-    ) = request { it.info(marker.convert(), format, *arguments) }
+    ) = log(Level.INFO, marker as LazyBufferingMarker, { l, m -> l.info(m, format, *arguments) }, {
+        it.setMessage(ParameterizedMessage(format, *arguments))
+    })
 
-    override fun info(marker: Marker, msg: String, t: Throwable) = request { it.info(marker.convert(), msg, t) }
+    override fun info(marker: Marker, msg: String, t: Throwable) =
+        log(Level.INFO, marker as LazyBufferingMarker, { l, m -> l.info(m, msg, t) }, {
+            it.setMessage(SimpleMessage(msg)).setThrown(t)
+        })
 
-    override fun warn(msg: String) = request { it.warn(msg) }
 
-    override fun warn(format: String, arg: Any?) = request { it.warn(format, arg) }
+    override fun warn(msg: String) =
+        log(Level.WARN, null, { l, m -> l.warn(m, msg) }, { it.setMessage(SimpleMessage(msg)) })
 
-    override fun warn(format: String, arg1: Any?, arg2: Any?) = request { it.warn(format, arg1, arg2) }
+    override fun warn(format: String, arg: Any?) =
+        log(Level.WARN, null, { l, m -> l.warn(m, format, arg) }, { it.setMessage(ParameterizedMessage(format, arg)) })
 
-    override fun warn(format: String, vararg arguments: Any?) = request { it.warn(format, *arguments) }
+    override fun warn(format: String, arg1: Any?, arg2: Any?) =
+        log(Level.WARN, null, { l, m -> l.warn(m, format, arg1, arg2) }, {
+            it.setMessage(ParameterizedMessage(format, arg1, arg2))
+        })
 
-    override fun warn(msg: String, t: Throwable) = request { it.warn(msg, t) }
+    override fun warn(format: String, vararg arguments: Any?) =
+        log(Level.WARN, null, { l, m -> l.warn(m, format, *arguments) }, {
+            it.setMessage(ParameterizedMessage(format, arguments))
+        })
 
-    override fun warn(marker: Marker, msg: String) = request { it.warn(marker.convert(), msg) }
+    override fun warn(msg: String, t: Throwable) =
+        log(Level.WARN, null, { l, m -> l.warn(m, msg, t) }, { it.setMessage(SimpleMessage(msg)).setThrown(t) })
 
-    override fun warn(marker: Marker, format: String, arg: Any?) = request { it.warn(marker.convert(), format, arg) }
+    override fun warn(marker: Marker, msg: String) =
+        log(Level.WARN, marker as LazyBufferingMarker, { l, m -> l.warn(m, msg) }, {
+            it.setMessage(SimpleMessage(msg))
+        })
+
+    override fun warn(marker: Marker, format: String, arg: Any?) =
+        log(Level.WARN, marker as LazyBufferingMarker, { l, m -> l.warn(m, format, arg) }, {
+            it.setMessage(ParameterizedMessage(format, arg))
+        })
 
     override fun warn(
         marker: Marker, format: String, arg1: Any?, arg2: Any?
-    ) = request { it.warn(marker.convert(), format, arg1, arg2) }
+    ) = log(Level.WARN, marker as LazyBufferingMarker, { l, m -> l.warn(m, format, arg1, arg2) }, {
+        it.setMessage(ParameterizedMessage(format, arg1, arg2))
+    })
 
     override fun warn(
         marker: Marker, format: String, vararg arguments: Any?
-    ) = request { it.warn(marker.convert(), format, *arguments) }
+    ) = log(Level.WARN, marker as LazyBufferingMarker, { l, m -> l.warn(m, format, *arguments) }, {
+        it.setMessage(ParameterizedMessage(format, *arguments))
+    })
 
-    override fun warn(marker: Marker, msg: String, t: Throwable) = request { it.warn(marker.convert(), msg, t) }
+    override fun warn(marker: Marker, msg: String, t: Throwable) =
+        log(Level.WARN, marker as LazyBufferingMarker, { l, m -> l.warn(m, msg, t) }, {
+            it.setMessage(SimpleMessage(msg)).setThrown(t)
+        })
 
-    override fun error(msg: String) = request { it.error(msg) }
+    override fun error(msg: String) =
+        log(Level.ERROR, null, { l, m -> l.error(m, msg) }, { it.setMessage(SimpleMessage(msg)) })
 
-    override fun error(format: String, arg: Any?) = request { it.error(format, arg) }
+    override fun error(format: String, arg: Any?) = log(Level.ERROR,
+        null,
+        { l, m -> l.error(m, format, arg) },
+        { it.setMessage(ParameterizedMessage(format, arg)) })
 
-    override fun error(format: String, arg1: Any?, arg2: Any?) = request { it.error(format, arg1, arg2) }
+    override fun error(format: String, arg1: Any?, arg2: Any?) =
+        log(Level.ERROR, null, { l, m -> l.error(m, format, arg1, arg2) }, {
+            it.setMessage(ParameterizedMessage(format, arg1, arg2))
+        })
 
-    override fun error(format: String, vararg arguments: Any?) = request { it.error(format, *arguments) }
+    override fun error(format: String, vararg arguments: Any?) =
+        log(Level.ERROR, null, { l, m -> l.error(m, format, *arguments) }, {
+            it.setMessage(ParameterizedMessage(format, arguments))
+        })
 
-    override fun error(msg: String, t: Throwable) = request { it.error(msg, t) }
+    override fun error(msg: String, t: Throwable) =
+        log(Level.ERROR, null, { l, m -> l.error(m, msg, t) }, { it.setMessage(SimpleMessage(msg)).setThrown(t) })
 
-    override fun error(marker: Marker, msg: String) = request { it.error(marker.convert(), msg) }
+    override fun error(marker: Marker, msg: String) =
+        log(Level.ERROR, marker as LazyBufferingMarker, { l, m -> l.error(m, msg) }, {
+            it.setMessage(SimpleMessage(msg))
+        })
 
-    override fun error(marker: Marker, format: String, arg: Any?) = request { it.error(marker.convert(), format, arg) }
+    override fun error(marker: Marker, format: String, arg: Any?) =
+        log(Level.ERROR, marker as LazyBufferingMarker, { l, m -> l.error(m, format, arg) }, {
+            it.setMessage(ParameterizedMessage(format, arg))
+        })
 
     override fun error(
         marker: Marker, format: String, arg1: Any?, arg2: Any?
-    ) = request { it.error(marker.convert(), format, arg1, arg2) }
+    ) = log(Level.ERROR, marker as LazyBufferingMarker, { l, m -> l.error(m, format, arg1, arg2) }, {
+        it.setMessage(ParameterizedMessage(format, arg1, arg2))
+    })
 
     override fun error(
         marker: Marker, format: String, vararg arguments: Any?
-    ) = request { it.error(marker.convert(), format, *arguments) }
+    ) = log(Level.ERROR, marker as LazyBufferingMarker, { l, m -> l.error(m, format, *arguments) }, {
+        it.setMessage(ParameterizedMessage(format, *arguments))
+    })
 
-    override fun error(marker: Marker, msg: String, t: Throwable) = request { it.error(marker.convert(), msg, t) }
+    override fun error(marker: Marker, msg: String, t: Throwable) =
+        log(Level.ERROR, marker as LazyBufferingMarker, { l, m -> l.error(m, msg, t) }, {
+            it.setMessage(SimpleMessage(msg)).setThrown(t)
+        })
 }

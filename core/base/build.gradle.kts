@@ -96,6 +96,8 @@ afterEvaluate {
             jvmArgs(buildList {
                 addAll(lwjglDefaultDevArgs)
                 addAll(lwjglDefaultDevInitSystemProperties.map { "-D${it.key}=${it.value}" })
+                add("-Dgamelauncher.debug=false")
+                add("-Dgamelauncher.release=true")
                 add("-Dgamelauncher.skipsysprops=true")
                 add("-Dstdout.encoding=${charset.name()}")
                 add("-Dstderr.encoding=${charset.name()}")
